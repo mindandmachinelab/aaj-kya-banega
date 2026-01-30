@@ -1,0 +1,42 @@
+steps:
+# Step 1: Fetch your production environment file from Secret Manager and
+# save it as .env.production in the build workspace. This is the exact
+# filename Vite looks for in a production build.
+- name: 'gcr.io/cloud-builders/gcloud'
+  entrypoint: 'bash'
+  args:
+    - '-c'
+    - 'gcloud secrets versions access latest --secret=env-prod > .env.production'
+
+# Step 2: Build and push the Docker image. The Docker build context now
+# includes the .env.production file, which will be copied into the
+# container and used by the `npm run build` command.
+- name: 'gcr.io/cloud-builders/docker'
+  args:
+    - 'build'
+    - '-t'
+    - 'gcr.io/gen-lang-client-0160089611/aaj-kya-banega'
+    - '.'
+
+# Step 3: Push the image to Google Container Registry
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'gcr.io/gen-lang-client-0160089611/aaj-kya-banega']
+
+# Step 4: Deploy the new image to Cloud Run
+- name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+  entrypoint: gcloud
+  args:
+  - 'run'
+  - 'deploy'
+  - 'aaj-kya-banega'
+  - '--image'
+  - 'gcr.io/gen-lang-client-0160089611/aaj-kya-banega'
+  - '--region'
+  - 'us-central1'
+  - '--platform'
+  - 'managed'
+  - '--allow-unauthenticated'
+
+# Specify the image to be pushed after the build is complete.
+images:
+- 'gcr.io/gen-lang-client-0160089611/aaj-kya-banega'
